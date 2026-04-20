@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Forex Stock Agent — AI Market Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <div class="app">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">📊</div>
+          <div>
+            <div class="brand-name">Forex Stock Agent</div>
+            <div class="brand-tag">AI Market Intelligence</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">Quick Actions</div>
+        <button class="action-btn" data-query="What's the price of AAPL?">
+          <span class="action-icon">💰</span> AAPL Price
+        </button>
+        <button class="action-btn" data-query="What's the price of TSLA?">
+          <span class="action-icon">🚗</span> TSLA Price
+        </button>
+        <button class="action-btn" data-query="What is the current market sentiment?">
+          <span class="action-icon">🧭</span> Market Sentiment
+        </button>
+        <button class="action-btn" data-query="Get the latest news for AAPL">
+          <span class="action-icon">📰</span> AAPL News
+        </button>
+        <button class="action-btn" data-query="Show me TSLA price history for the last 7 days">
+          <span class="action-icon">📈</span> TSLA 7-Day History
+        </button>
+        <button class="action-btn" data-query="Backtest SMA crossover on AAPL for 180 days with short 10 and long 50">
+          <span class="action-icon">🧪</span> Backtest SMA
+        </button>
+        <button class="action-btn" data-query="Backtest RSI on TSLA for 180 days">
+          <span class="action-icon">📉</span> Backtest RSI
+        </button>
+        <button class="action-btn" data-query="Get TSLA history for 30 days and export to Excel">
+          <span class="action-icon">📥</span> Export to Excel
+        </button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">Settings</div>
+        <button class="action-btn" id="openSettings">
+          <span class="action-icon">⚙️</span> API Keys
+        </button>
+      </div>
+
+      <div class="sidebar-footer">
+        Powered by Gemini AI + EODHD
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <!-- Top bar -->
+      <div class="topbar">
+        <button class="menu-btn" id="menuToggle">☰</button>
+        <div class="topbar-title">Chat</div>
+        <div class="topbar-status" id="statusIndicator">
+          <span class="status-dot"></span> Ready
+        </div>
+      </div>
+
+      <!-- Chat -->
+      <div class="chat-area" id="chatMessages">
+        <div class="message assistant">
+          <div class="msg-avatar">🤖</div>
+          <div class="msg-body">
+            <div class="msg-name">Forex Stock Agent</div>
+            <div class="msg-bubble">
+              <p>Welcome! I'm your AI-powered market research assistant.</p>
+              <div class="features-grid">
+                <div class="feature"><span>📈</span> Real-time stock prices</div>
+                <div class="feature"><span>📊</span> Historical data</div>
+                <div class="feature"><span>📰</span> Market news</div>
+                <div class="feature"><span>🧭</span> Sentiment analysis</div>
+                <div class="feature"><span>🧪</span> Strategy backtesting</div>
+                <div class="feature"><span>📥</span> Excel export</div>
+                <div class="feature"><span>📲</span> Telegram alerts</div>
+                <div class="feature"><span>🔢</span> Calculations</div>
+              </div>
+              <p class="hint">⚙️ Set your API keys in the sidebar to get started.<br>Or click a Quick Action to try a demo!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Reasoning -->
+      <div class="reasoning-bar" id="reasoningBar" style="display:none;">
+        <div class="reasoning-header" id="reasoningToggle">
+          <span>🧠 Agent Reasoning</span>
+          <span class="reasoning-arrow" id="reasoningArrow">▼</span>
+        </div>
+        <div class="reasoning-body" id="reasoningSteps"></div>
+      </div>
+
+      <!-- Input -->
+      <div class="input-area">
+        <div class="input-wrapper">
+          <input type="text" id="userInput" placeholder="Ask about any stock, backtest strategies, get alerts..." autocomplete="off">
+          <button id="sendBtn" class="send-btn" title="Send">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </div>
+        <div class="input-hint">Press Enter to send · Powered by Gemini AI</div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="settingsModal" style="display:none;">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ API Configuration</h2>
+        <button class="modal-close" id="closeSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Gemini API Key</label>
+          <input type="password" id="geminiKey" placeholder="AIzaSy...">
+          <span class="form-hint">Get yours at <a href="https://aistudio.google.com/apikey" target="_blank">aistudio.google.com</a></span>
+        </div>
+        <div class="form-group">
+          <label>EODHD API Key</label>
+          <input type="password" id="eodhdKey" placeholder="your_eodhd_key">
+          <span class="form-hint">Get yours at <a href="https://eodhd.com" target="_blank">eodhd.com</a></span>
+        </div>
+        <div class="form-group">
+          <label>Telegram Bot Token <span class="optional">(optional)</span></label>
+          <input type="password" id="telegramToken" placeholder="7123456789:AAH...">
+        </div>
+        <div class="form-group">
+          <label>Telegram Chat ID <span class="optional">(optional)</span></label>
+          <input type="text" id="telegramChatId" placeholder="123456789">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" id="closeSettings2">Cancel</button>
+        <button class="btn-primary" id="saveSettings">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
