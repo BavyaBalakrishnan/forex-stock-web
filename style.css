@@ -246,3 +246,21 @@ html, body { height: 100%; font-family: 'Inter', system-ui, sans-serif; backgrou
   .menu-btn { display: block; }
   .features-grid { grid-template-columns: 1fr; }
 }
+
+/* ── Alerts ── */
+.alerts-list { padding: 0 6px; }
+.no-alerts { font-size: 11px; color: var(--text-muted); padding: 6px 6px; }
+.alert-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 10px; margin-bottom: 4px; border-radius: 8px;
+  background: var(--bg-hover); border: 1px solid var(--border);
+  animation: fadeUp 0.2s ease;
+}
+.alert-info { display: flex; flex-direction: column; gap: 2px; }
+.alert-symbol { font-size: 12px; font-weight: 700; color: var(--accent); }
+.alert-condition { font-size: 10.5px; color: var(--text-secondary); }
+.alert-delete {
+  background: none; border: none; color: var(--text-muted); font-size: 14px;
+  cursor: pointer; padding: 2px 6px; border-radius: 4px; transition: all 0.15s;
+}
+.alert-delete:hover { color: var(--red); background: rgba(239,68,68,0.1); }

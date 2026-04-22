@@ -49,6 +49,9 @@ class StockAgent {
     this.maxIterations = 5;
     this.conversationHistory = [];
     this.corsProxy = 'https://corsproxy.io/?';  // Free CORS proxy for web app
+    this.alerts = [];
+    this.alertPollerInterval = null;
+    this.POLL_INTERVAL = 5 * 60 * 1000; // 5 minutes
 
     this.tools = {
       get_stock_price: this.getStockPrice.bind(this),
@@ -59,10 +62,15 @@ class StockAgent {
       export_to_excel: this.exportToExcel.bind(this),
       calculate: this.calculate.bind(this),
       send_telegram: this.sendTelegram.bind(this),
+      set_price_alert: this.setPriceAlert.bind(this),
+      get_alerts: this.getAlerts.bind(this),
+      delete_alert: this.deleteAlert.bind(this),
     };
 
     this.loadSettings();
+    this.loadAlerts();
     this.initEvents();
+    this.startAlertPoller();
   }
 
   getSystemPrompt() {
@@ -100,6 +108,19 @@ You have access to the following tools:
 8. send_telegram(message: str) -> str
    Send a message/alert to the user's Telegram.
 
+9. set_price_alert(symbol: str, condition: str, target_price: float, message: str) -> str
+   Set a persistent price alert that monitors in the background every 5 minutes.
+   - condition: "above" or "below"
+   - target_price: the price threshold
+   - message: optional custom message for the Telegram alert
+   Examples: set_price_alert("TSLA", "above", 300, "TSLA crossed $300!"), set_price_alert("AAPL", "below", 150, "AAPL dropped below $150")
+
+10. get_alerts() -> str
+    Get all active price alerts. No arguments needed.
+
+11. delete_alert(alert_id: str) -> str
+    Delete an active price alert by its ID.
+
 You must respond in ONE of these two JSON formats:
 
 If you need to use a tool:
@@ -113,7 +134,9 @@ IMPORTANT RULES:
 - Use tools when you need real data or precise calculations.
 - ALWAYS use the calculate tool for math — do NOT compute in your head.
 - For stock queries, ALWAYS use get_stock_price to get real data.
-- Use send_telegram when the user asks to be alerted or notified.
+- Use send_telegram when the user asks to be alerted or notified immediately.
+- Use set_price_alert when the user wants to be alerted when a price reaches a certain level in the future. This monitors the price every 5 minutes in the background.
+- Use get_alerts to show active alerts, and delete_alert to remove one.
 - Use export_to_excel when the user asks to export/download/save to Excel. Pass the full JSON result from a previous tool call as the data argument.
 - After receiving a tool result, either use another tool or provide your final answer.`;
   }
@@ -355,6 +378,149 @@ IMPORTANT RULES:
       const data = await res.json();
       return data.ok ? JSON.stringify({ status: 'sent', message }) : JSON.stringify({ error: data.description || 'Send failed' });
     } catch (e) { return JSON.stringify({ error: `Telegram failed: ${e.message}` }); }
+  }
+
+  // ============================================================
+  // Tool: set_price_alert — persistent background price monitoring
+  // ============================================================
+  async setPriceAlert({ symbol, condition, target_price, message }) {
+    try {
+      const sym = symbol.toUpperCase();
+      const cond = (condition || '').toLowerCase();
+      const target = parseFloat(target_price);
+      if (!sym) return JSON.stringify({ error: 'Symbol is required' });
+      if (cond !== 'above' && cond !== 'below') return JSON.stringify({ error: 'Condition must be "above" or "below"' });
+      if (isNaN(target)) return JSON.stringify({ error: 'target_price must be a number' });
+      if (!this.telegramToken || !this.telegramChatId) return JSON.stringify({ error: 'Telegram not configured. Set token & chat ID in settings to receive alerts.' });
+
+      const alert = {
+        id: Date.now().toString(36) + Math.random().toString(36).substr(2, 4),
+        symbol: sym,
+        condition: cond,
+        target_price: target,
+        message: message || `${sym} is now ${cond} $${target}`,
+        created: new Date().toISOString(),
+        triggered: false,
+      };
+
+      this.alerts.push(alert);
+      this.saveAlerts();
+      this.renderAlerts();
+
+      return JSON.stringify({
+        status: 'alert_set',
+        id: alert.id,
+        symbol: sym,
+        condition: cond,
+        target_price: target,
+        message: alert.message,
+        check_interval: '5 minutes',
+        description: `Alert set: Will send Telegram when ${sym} goes ${cond} $${target}. Checking every 5 minutes.`,
+      });
+    } catch (e) { return JSON.stringify({ error: `Set alert failed: ${e.message}` }); }
+  }
+
+  async getAlerts() {
+    const active = this.alerts.filter(a => !a.triggered);
+    if (active.length === 0) return JSON.stringify({ alerts: [], message: 'No active alerts.' });
+    return JSON.stringify({ alerts: active, count: active.length });
+  }
+
+  async deleteAlert({ alert_id }) {
+    const idx = this.alerts.findIndex(a => a.id === alert_id);
+    if (idx === -1) return JSON.stringify({ error: `Alert ${alert_id} not found. Use get_alerts to see active alerts.` });
+    const removed = this.alerts.splice(idx, 1)[0];
+    this.saveAlerts();
+    this.renderAlerts();
+    return JSON.stringify({ status: 'deleted', id: alert_id, symbol: removed.symbol, description: `Alert for ${removed.symbol} ${removed.condition} $${removed.target_price} deleted.` });
+  }
+
+  // ── Alert Storage ──
+  loadAlerts() {
+    try {
+      this.alerts = JSON.parse(localStorage.getItem('fsa_alerts') || '[]');
+    } catch (_) { this.alerts = []; }
+    this.renderAlerts();
+  }
+
+  saveAlerts() {
+    localStorage.setItem('fsa_alerts', JSON.stringify(this.alerts));
+  }
+
+  // ── Background Poller ──
+  startAlertPoller() {
+    // Run immediately on start, then every 5 minutes
+    this.checkAlerts();
+    this.alertPollerInterval = setInterval(() => this.checkAlerts(), this.POLL_INTERVAL);
+  }
+
+  async checkAlerts() {
+    const active = this.alerts.filter(a => !a.triggered);
+    if (active.length === 0 || !this.eodhdKey) return;
+
+    for (const alert of active) {
+      try {
+        const url = `${this.corsProxy}https://eodhd.com/api/real-time/${alert.symbol}.US?api_token=${this.eodhdKey}&fmt=json`;
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const price = parseFloat(data.close);
+        if (isNaN(price)) continue;
+
+        let triggered = false;
+        if (alert.condition === 'above' && price >= alert.target_price) triggered = true;
+        if (alert.condition === 'below' && price <= alert.target_price) triggered = true;
+
+        if (triggered) {
+          alert.triggered = true;
+          alert.triggered_at = new Date().toISOString();
+          alert.triggered_price = price;
+          this.saveAlerts();
+          this.renderAlerts();
+
+          // Send Telegram notification
+          const msg = `🚨 PRICE ALERT\n${alert.symbol} is now $${price} (${alert.condition} $${alert.target_price})\n\n${alert.message}`;
+          if (this.telegramToken && this.telegramChatId) {
+            await fetch(`https://api.telegram.org/bot${this.telegramToken}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ chat_id: this.telegramChatId, text: msg }),
+            });
+          }
+
+          // Show in chat
+          this.addMessage(`🚨 <strong>Alert Triggered!</strong> ${alert.symbol} is at <strong>$${price}</strong> (${alert.condition} $${alert.target_price}). Telegram notification sent.`, 'assistant');
+        }
+      } catch (_) { /* skip failed checks silently */ }
+    }
+  }
+
+  // ── Render Alerts in Sidebar ──
+  renderAlerts() {
+    const container = document.getElementById('alertsList');
+    if (!container) return;
+    const active = this.alerts.filter(a => !a.triggered);
+    if (active.length === 0) {
+      container.innerHTML = '<div class="no-alerts">No active alerts</div>';
+      return;
+    }
+    container.innerHTML = active.map(a => `
+      <div class="alert-item">
+        <div class="alert-info">
+          <span class="alert-symbol">${a.symbol}</span>
+          <span class="alert-condition">${a.condition} $${a.target_price}</span>
+        </div>
+        <button class="alert-delete" data-id="${a.id}" title="Delete alert">✕</button>
+      </div>
+    `).join('');
+
+    // Bind delete buttons
+    container.querySelectorAll('.alert-delete').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.deleteAlert({ alert_id: btn.dataset.id });
+        this.addMessage(`🗑️ Alert deleted.`, 'assistant');
+      });
+    });
   }
 
   // ── UI ──

@@ -49,6 +49,12 @@
         <button class="action-btn" data-query="Get TSLA history for 30 days and export to Excel">
           <span class="action-icon">📥</span> Export to Excel
         </button>
+        <button class="action-btn" data-query="Alert me when AAPL goes above 250">
+          <span class="action-icon">🔔</span> Set Price Alert
+        </button>
+        <button class="action-btn" data-query="Show my active alerts">
+          <span class="action-icon">📋</span> View Alerts
+        </button>
       </div>
 
       <div class="sidebar-section">
@@ -56,6 +62,13 @@
         <button class="action-btn" id="openSettings">
           <span class="action-icon">⚙️</span> API Keys
         </button>
+      </div>
+
+      <div class="sidebar-section">
+        <div class="section-title">🔔 Active Alerts</div>
+        <div id="alertsList" class="alerts-list">
+          <div class="no-alerts">No active alerts</div>
+        </div>
       </div>
 
       <div class="sidebar-footer">
@@ -90,6 +103,7 @@
                 <div class="feature"><span>🧪</span> Strategy backtesting</div>
                 <div class="feature"><span>📥</span> Excel export</div>
                 <div class="feature"><span>📲</span> Telegram alerts</div>
+                <div class="feature"><span>🔔</span> Scheduled price alerts</div>
                 <div class="feature"><span>🔢</span> Calculations</div>
               </div>
               <p class="hint">⚙️ Set your API keys in the sidebar to get started.<br>Or click a Quick Action to try a demo!</p>

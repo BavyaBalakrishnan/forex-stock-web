@@ -1,9 +1,10 @@
 # 📊 Forex Stock Agent — AI Market Intelligence
 
-An AI-powered market research assistant that uses **agentic AI architecture** to autonomously research stocks, backtest strategies, export data, and send alerts — all running in the browser.
+An AI-powered market research assistant that uses **agentic AI architecture** to autonomously research stocks, backtest strategies, set scheduled price alerts, export data, and send notifications — all running in the browser.
 
 ![Built with](https://img.shields.io/badge/Built%20with-Vanilla%20JS-yellow)
 ![AI](https://img.shields.io/badge/AI-Gemini%202.0-blue)
+![Tools](https://img.shields.io/badge/Tools-11%20AI%20Tools-orange)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 ## 🚀 Live Demo
@@ -25,6 +26,8 @@ An AI-powered market research assistant that uses **agentic AI architecture** to
 | 📥 **Excel Export** | Multi-sheet .xlsx download via SheetJS |
 | 🔢 **Calculator** | CSP-safe math evaluator |
 | 📲 **Telegram Alerts** | Send messages via Telegram Bot API |
+| 🔔 **Scheduled Price Alerts** | Background monitoring every 5 min with auto Telegram notification |
+| 📋 **Alert Management** | View and delete active alerts |
 
 ## 🧠 Agentic Architecture
 
@@ -34,7 +37,7 @@ This app implements the **ReAct (Reason + Act)** pattern:
 User Query → LLM → [Tool Call → Result → LLM]* → Final Answer
 ```
 
-1. A **system prompt** gives Gemini access to 8 tools
+1. A **system prompt** gives Gemini access to 11 tools
 2. The **agent loop** sends the full conversation history each iteration
 3. The LLM responds with either a **tool call** (JSON) or a **final answer**
 4. Tool results feed back into the conversation for the next iteration
@@ -86,6 +89,8 @@ What is the current market sentiment? Is it a good time to buy?
 Get the latest news for AAPL and summarize the sentiment
 Backtest SMA crossover on AAPL for 365 days with short window 10 and long window 50, then export to Excel
 Get TSLA news, check its price, check market sentiment, and if there's fear, send me a Telegram alert
+Alert me when AAPL goes above 250
+Show my active alerts
 ```
 
 
